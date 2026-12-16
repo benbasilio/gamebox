@@ -121,9 +121,16 @@
         const base = String(data.url).replace(/\/+$/, '');
         const target = base + '/selfie';
 
+        // Show direct button immediately if live.json was updated in the last 12 hours
+        const ageMs = data.updatedAt ? (Date.now() - Date.parse(data.updatedAt)) : Infinity;
+        if (ageMs < 12 * 3600 * 1000) {
+          manualBtn.href = target;
+          manualBtn.style.display = 'inline-block';
+        }
+
         // Verify the tunnel is actually awake (avoids sending guests to an old closed tunnel!)
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 3500);
+        const timer = setTimeout(() => ctrl.abort(), 6000);
         const ping = await fetch(base + '/api/ping?t=' + Date.now(), {
           mode: 'cors',
           cache: 'no-store',
