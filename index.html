@@ -119,7 +119,7 @@
         if (!data || !data.url) throw new Error('Waiting for host');
 
         const base = String(data.url).replace(/\/+$/, '');
-        const target = base + '/play';
+        const target = base + '/hub';
 
         // Verify the tunnel is actually awake (avoids sending players to an old closed tunnel!)
         const ctrl = new AbortController();
