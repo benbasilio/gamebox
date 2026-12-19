@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>Trivia Mania — Connecting...</title>
+  <style>
+    :root {
+      --ink: #1b1b3a;
+      --muted: #5a5b7a;
+      --accent: #5b4bff;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      font-family: 'Avenir Next', 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: var(--ink);
+      background: linear-gradient(135deg, #fff6e5 0%, #ffe6f2 48%, #e3f6ff 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .bg-shapes {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .bg-shape {
+      position: absolute;
+      opacity: 0.14;
+      animation: drift 24s ease-in-out infinite alternate;
+    }
+    @keyframes drift {
+      0% { transform: translate(0, 0) rotate(0deg); }
+      100% { transform: translate(18px, -24px) rotate(24deg); }
+    }
+    .card {
+      position: relative;
+      z-index: 1;
+      background: #fff;
+      border-radius: 24px;
+      padding: 32px 24px;
+      width: min(92vw, 400px);
+      text-align: center;
+      box-shadow: 0 16px 40px rgba(27, 27, 58, 0.14);
+    }
+    .logo { font-size: 3.2rem; line-height: 1; margin-bottom: 12px; }
+    h1 { margin: 0 0 8px; font-size: 1.55rem; font-weight: 900; }
+    p { margin: 0 0 18px; color: var(--muted); font-weight: 600; line-height: 1.45; font-size: 0.98rem; }
+    .spinner {
+      width: 38px;
+      height: 38px;
+      border: 4px solid rgba(91, 75, 255, 0.18);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      margin: 0 auto 14px;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .status {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      background: #ede9fe;
+      color: #4334d9;
+    }
+    .btn {
+      display: none;
+      margin-top: 16px;
+      width: 100%;
+      padding: 14px 20px;
+      border-radius: 16px;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      font-size: 1.05rem;
+      font-weight: 800;
+      text-decoration: none;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-shapes" aria-hidden="true">
+    <svg class="bg-shape" viewBox="0 0 100 100" style="width:76px;height:76px;top:10%;left:8%;"><circle cx="50" cy="50" r="38" fill="none" stroke="#ff4d6d" stroke-width="6"/></svg>
+    <svg class="bg-shape" viewBox="0 0 100 100" style="width:64px;height:64px;top:16%;left:80%;"><polygon points="50,12 88,82 12,82" fill="none" stroke="#0096c7" stroke-width="6"/></svg>
+    <svg class="bg-shape" viewBox="0 0 100 100" style="width:62px;height:62px;top:76%;left:12%;"><rect x="20" y="20" width="60" height="60" rx="12" transform="rotate(45 50 50)" fill="none" stroke="#10b981" stroke-width="6"/></svg>
+    <svg class="bg-shape" viewBox="0 0 100 100" style="width:70px;height:70px;top:78%;left:78%;"><rect x="16" y="16" width="68" height="68" rx="14" fill="none" stroke="#f59e0b" stroke-width="6"/></svg>
+  </div>
+
+  <div class="card">
+    <div class="logo">🏆❓</div>
+    <h1>Trivia Mania!</h1>
+    <p id="sub-msg">Connecting your phone to the live event...</p>
+    <div class="spinner" id="spinner"></div>
+    <div class="status" id="status-pill">Checking live room...</div>
+    <a id="manual-btn" class="btn" href="#">Tap to Continue 🚀</a>
+  </div>
+
+  <script>
+    const statusEl = document.getElementById('status-pill');
+    const subEl = document.getElementById('sub-msg');
+    const manualBtn = document.getElementById('manual-btn');
+
+    async function checkRoom() {
+      try {
+        const res = await fetch('../live.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) throw new Error('No live.json yet');
+        const data = await res.json();
+        if (!data || !data.url) throw new Error('Waiting for host');
+
+        const base = String(data.url).replace(/\/+$/, '');
+        const target = base + '/play2';
+
+        // Show direct button immediately if live.json was updated in the last 12 hours
+        const ageMs = data.updatedAt ? (Date.now() - Date.parse(data.updatedAt)) : Infinity;
+        if (ageMs < 12 * 3600 * 1000) {
+          manualBtn.href = target;
+          manualBtn.style.display = 'inline-block';
+        }
+
+        // Verify the tunnel is actually awake (avoids sending guests to an old closed tunnel!)
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 6000);
+        const ping = await fetch(base + '/api/ping?t=' + Date.now(), {
+          mode: 'cors',
+          cache: 'no-store',
+          signal: ctrl.signal
+        });
+        clearTimeout(timer);
+
+        if (ping.ok) {
+          statusEl.textContent = 'Room open! Entering...';
+          statusEl.style.background = '#dcfce7';
+          statusEl.style.color = '#166534';
+          manualBtn.href = target;
+          manualBtn.style.display = 'inline-block';
+          window.location.replace(target);
+          return;
+        }
+      } catch (_) {}
+
+      subEl.textContent = 'Waiting for the host to open the room — stay on this page and you will enter automatically!';
+      statusEl.textContent = 'Retrying in 3s...';
+      setTimeout(checkRoom, 3000);
+    }
+
+    checkRoom();
+  </script>
+</body>
+</html>
